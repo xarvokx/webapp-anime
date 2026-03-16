@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Anime Bot</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg:        var(--tg-theme-bg-color,          #0f0f14);
+            --bg2:       var(--tg-theme-secondary-bg-color, #1a1a24);
+            --text:      var(--tg-theme-text-color,         #e8e8f0);
+            --hint:      var(--tg-theme-hint-color,         #666680);
+            --accent:    var(--tg-theme-button-color,       #7c6aff);
+            --accent-t:  var(--tg-theme-button-text-color,  #ffffff);
+            --link:      var(--tg-theme-link-color,         #9d8fff);
+            --gold:      #ffd166;
+            --danger:    #ff6b6b;
+            --success:   #6bffb8;
+            --radius:    14px;
+            --mono:      'Space Mono', monospace;
+            --sans:      'Noto Sans', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom, 0);
+        }
+
+        .header {
+            position: sticky; top: 0; z-index: 100;
+            background: var(--bg);
+            border-bottom: 1px solid rgba(255,255,255,.06);
+            padding: 14px 16px 12px;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .logo { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--accent); letter-spacing: -1px; }
+        .logo span { color: var(--gold); }
+        .vip-chip {
+            background: linear-gradient(135deg, #ffd166, #ff9900);
+            color: #000; font-size: 10px; font-weight: 700;
+            font-family: var(--mono); padding: 3px 7px; border-radius: 20px;
+            letter-spacing: .5px; display: none;
+        }
+        .vip-chip.show { display: inline-block; }
+        .user-name { font-size: 13px; color: var(--hint); font-family: var(--mono); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .tab-bar {
+            display: flex; padding: 0 12px; gap: 4px;
+            background: var(--bg); overflow-x: auto; scrollbar-width: none;
+            border-bottom: 1px solid rgba(255,255,255,.06);
+        }
+        .tab-bar::-webkit-scrollbar { display: none; }
+        .tab { flex: 0 0 auto; padding: 12px 16px; font-size: 13px; font-weight: 600; color: var(--hint); cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; white-space: nowrap; font-family: var(--mono); }
+        .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        .content { padding: 16px; }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; animation: fadeIn .2s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+        .search-wrap { display: flex; gap: 8px; margin-bottom: 18px; }
+        .search-input { flex: 1; background: var(--bg2); border: 1.5px solid rgba(124,106,255,.25); border-radius: var(--radius); padding: 12px 14px; font-size: 15px; font-family: var(--sans); color: var(--text); outline: none; transition: border-color .2s; }
+        .search-input::placeholder { color: var(--hint); }
+        .search-input:focus { border-color: var(--accent); }
+        .btn-search { background: var(--accent); color: var(--accent-t); border: none; border-radius: var(--radius); padding: 12px 18px; font-size: 18px; cursor: pointer; transition: opacity .15s; }
+        .btn-search:active { opacity: .8; }
+
+        .section-label { font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--hint); margin-bottom: 10px; }
+
+        .anime-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+        .anime-card { background: var(--bg2); border-radius: var(--radius); padding: 14px 12px; cursor: pointer; border: 1.5px solid transparent; transition: border-color .2s, transform .15s; position: relative; overflow: hidden; }
+        .anime-card::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(124,106,255,.06) 0%, transparent 60%); pointer-events: none; }
+        .anime-card:active { transform: scale(.97); }
+        .anime-card.locked { opacity: .6; }
+        .anime-card:hover { border-color: rgba(124,106,255,.3); }
+        .card-code { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: .5px; margin-bottom: 6px; }
+        .card-name { font-size: 13px; font-weight: 500; line-height: 1.4; margin-bottom: 8px; word-break: break-word; }
+        .card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .badge { font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
+        .badge-vip { background: var(--gold); color: #000; }
+        .badge-seasons { background: rgba(124,106,255,.15); color: var(--accent); }
+        .badge-views { background: rgba(107,255,184,.1); color: var(--success); }
+        .badge-rank { background: rgba(255,209,102,.15); color: var(--gold); font-size: 12px; }
+        .locked-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(15,15,20,.6); border-radius: var(--radius); }
+
+        .back-btn { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 13px; color: var(--accent); cursor: pointer; margin-bottom: 16px; width: fit-content; }
+        .back-btn:active { opacity: .7; }
+        .detail-card { background: var(--bg2); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; border: 1.5px solid rgba(124,106,255,.12); }
+        .detail-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+        .detail-code { font-family: var(--mono); font-size: 12px; color: var(--accent); margin-bottom: 10px; }
+        .detail-header { font-size: 14px; color: var(--hint); line-height: 1.6; margin-bottom: 14px; white-space: pre-wrap; }
+        .season-btn { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border: 1.5px solid rgba(124,106,255,.15); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; transition: border-color .2s; font-family: var(--mono); font-size: 14px; }
+        .season-btn:active { border-color: var(--accent); }
+        .part-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--bg); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
+        .part-num { font-family: var(--mono); font-size: 12px; color: var(--accent); min-width: 30px; }
+        .part-caption { color: var(--text); flex: 1; }
+        .part-send-btn { background: rgba(124,106,255,.15); border: none; border-radius: 6px; color: var(--accent); font-size: 16px; padding: 4px 8px; cursor: pointer; }
+        .part-send-btn:active { background: rgba(124,106,255,.3); }
+
+        .profile-card { background: var(--bg2); border-radius: var(--radius); padding: 20px; border: 1.5px solid rgba(124,106,255,.12); margin-bottom: 14px; }
+        .profile-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+        .profile-id { font-family: var(--mono); font-size: 12px; color: var(--hint); margin-bottom: 14px; }
+        .stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+        .stat-box { background: var(--bg); border-radius: 10px; padding: 10px 8px; text-align: center; }
+        .stat-num { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--accent); }
+        .stat-lbl { font-size: 10px; color: var(--hint); margin-top: 2px; }
+        .vip-status-box { display: flex; align-items: center; justify-content: space-between; background: var(--bg); border-radius: 10px; padding: 12px 14px; }
+        .vip-status-label { font-size: 14px; font-weight: 500; }
+        .vip-date { font-family: var(--mono); font-size: 11px; color: var(--hint); margin-top: 2px; }
+
+        .promo-row { display: flex; gap: 8px; margin-bottom: 14px; }
+        .promo-row input { flex: 1; background: var(--bg2); border: 1.5px solid rgba(124,106,255,.25); border-radius: var(--radius); padding: 12px 14px; font-size: 15px; font-family: var(--mono); color: var(--text); outline: none; text-transform: uppercase; letter-spacing: 1px; }
+        .promo-row input:focus { border-color: var(--accent); }
+        .btn-promo { background: var(--accent); color: var(--accent-t); border: none; border-radius: var(--radius); padding: 12px 18px; font-size: 14px; font-family: var(--mono); font-weight: 700; cursor: pointer; }
+        .btn-promo:active { opacity: .8; }
+
+        .vip-card { background: linear-gradient(135deg, #2a1f00, #1f1a00); border: 1.5px solid var(--gold); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
+        .vip-card-title { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--gold); letter-spacing: 1px; margin-bottom: 12px; }
+        .vip-price-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,209,102,.12); }
+        .vip-price-row:last-child { border-bottom: none; }
+        .vip-price-plan { font-size: 14px; color: var(--text); }
+        .vip-price-amount { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--gold); }
+
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--bg2); color: var(--text); padding: 12px 22px; border-radius: 30px; font-size: 14px; font-family: var(--mono); border: 1.5px solid rgba(255,255,255,.08); transition: transform .3s cubic-bezier(.34,1.56,.64,1); z-index: 999; white-space: nowrap; max-width: 90vw; text-align: center; }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .toast.success { border-color: var(--success); color: var(--success); }
+        .toast.error   { border-color: var(--danger);  color: var(--danger); }
+
+        .skeleton { background: linear-gradient(90deg, var(--bg2) 25%, rgba(255,255,255,.04) 50%, var(--bg2) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 8px; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--hint); font-family: var(--mono); font-size: 13px; }
+        .empty-icon { font-size: 36px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-left">
+        <div class="logo">anime<span>.</span>bot</div>
+        <div class="vip-chip" id="vipChip">💎 VIP</div>
+    </div>
+    <div class="user-name" id="userName">...</div>
+</div>
+
+<div class="tab-bar">
+    <div class="tab active" onclick="switchTab('search')">🔍 Qidirish</div>
+    <div class="tab" onclick="switchTab('recent')">🆕 So'nggi</div>
+    <div class="tab" onclick="switchTab('top')">🏆 Top</div>
+    <div class="tab" onclick="switchTab('profile')">👤 Profil</div>
+</div>
+
+<div class="content">
+    <div class="tab-pane active" id="searchPane">
+        <div class="search-wrap">
+            <input class="search-input" id="searchInput" placeholder="Anime nomi yoki kodi..." onkeydown="if(event.key==='Enter') doSearch()">
+            <button class="btn-search" onclick="doSearch()">🔍</button>
+        </div>
+        <div class="section-label" id="searchLabel">Natijalar</div>
+        <div class="anime-grid" id="searchGrid"></div>
+    </div>
+
+    <div class="tab-pane" id="recentPane">
+        <div class="section-label">So'nggi qo'shilganlar</div>
+        <div class="anime-grid" id="recentGrid"></div>
+    </div>
+
+    <div class="tab-pane" id="topPane">
+        <div class="section-label">Eng ko'p ko'rilgan</div>
+        <div class="anime-grid" id="topGrid"></div>
+    </div>
+
+    <div class="tab-pane" id="profilePane">
+        <div class="profile-card" id="profileCard">
+            <div style="height:20px;width:140px;" class="skeleton"></div>
+        </div>
+        <div class="section-label">Promo kod</div>
+        <div class="promo-row">
+            <input id="promoInput" placeholder="PROMO123" maxlength="20">
+            <button class="btn-promo" onclick="usePromo()">✅ Ishlatish</button>
+        </div>
+        <div class="vip-card" id="vipCard">
+            <div class="vip-card-title">💎 VIP NARXLARI</div>
+            <div class="vip-price-row"><div class="vip-price-plan">⏳ Yuklanmoqda...</div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Detail overlay -->
+<div id="detailOverlay" style="display:none; position:fixed; inset:0; background:var(--bg); z-index:200; overflow-y:auto; padding:16px; animation:fadeIn .2s ease;">
+    <div class="back-btn" onclick="closeDetail()">← Orqaga</div>
+    <div id="detailContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+//  ⚙️  CONFIG — Railway/Render domeningizni shu yerga yozing
+//  Masalan: 'https://anime-bot-api.railway.app'
+//  Yoki Render: 'https://anime-bot-api.onrender.com'
+// ============================================================
+const API_BASE = 'http://node1.serverix.cloud:3131';
+//                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//                Deploy qilgach shu yerni o'zgartiring!
+
+// ============================================================
+const tg = window.Telegram.WebApp;
+tg.expand();
+tg.enableClosingConfirmation();
+
+let userId = null;
+
+const tgUser = tg.initDataUnsafe?.user;
+if (tgUser) {
+    userId = tgUser.id;
+    document.getElementById('userName').textContent = tgUser.first_name || tgUser.username || '';
+} else {
+    const p = new URLSearchParams(location.search);
+    userId = p.get('user_id') ? parseInt(p.get('user_id')) : null;
+    document.getElementById('userName').textContent = 'Test rejim';
+}
+
+// Boshlang'ich yuklanish
+loadRecent();
+loadTop();
+loadProfile();
+
+// ---- API helper ----
+async function api(path, options = {}) {
+    const sep = path.includes('?') ? '&' : '?';
+    const url = `${API_BASE}${path}${userId ? sep + 'user_id=' + userId : ''}`;
+    const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
+    }
+    return res.json();
+}
+
+// ---- Tabs ----
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    const idx = { search: 0, recent: 1, top: 2, profile: 3 }[name];
+    document.querySelectorAll('.tab')[idx].classList.add('active');
+    document.getElementById(name + 'Pane').classList.add('active');
+}
+
+// ---- Search ----
+async function doSearch() {
+    const q = document.getElementById('searchInput').value.trim();
+    if (!q) { showToast("Qidiruv so'zini kiriting", 'error'); return; }
+    const grid = document.getElementById('searchGrid');
+    const label = document.getElementById('searchLabel');
+    grid.innerHTML = skeletonCards(6);
+    label.textContent = `"${q}" uchun natijalar`;
+    try {
+        const data = await api(`/api/animes/search?q=${encodeURIComponent(q)}`);
+        renderGrid(grid, data.results, false);
+        label.textContent = `${data.count} ta natija: "${q}"`;
+    } catch(e) { grid.innerHTML = errorState(e.message); }
+}
+
+// ---- Recent / Top ----
+async function loadRecent() {
+    const grid = document.getElementById('recentGrid');
+    grid.innerHTML = skeletonCards(8);
+    try {
+        const data = await api('/api/animes/recent?limit=12');
+        renderGrid(grid, data.animes, false);
+    } catch(e) { grid.innerHTML = errorState(e.message); }
+}
+
+async function loadTop() {
+    const grid = document.getElementById('topGrid');
+    grid.innerHTML = skeletonCards(8);
+    try {
+        const data = await api('/api/animes/top?limit=12');
+        renderGrid(grid, data.animes, true);
+    } catch(e) { grid.innerHTML = errorState(e.message); }
+}
+
+// ---- Render grid ----
+function renderGrid(container, items, showViews) {
+    if (!items || !items.length) {
+        container.innerHTML = `<div class="empty-state"><div class="empty-icon">🎬</div>Hech narsa topilmadi</div>`;
+        return;
+    }
+    container.innerHTML = '';
+    items.forEach((item, i) => {
+        const card = document.createElement('div');
+        card.className = 'anime-card' + (item.locked ? ' locked' : '');
+        card.innerHTML = `
+            <div class="card-code">${item.code}</div>
+            <div class="card-name">${item.name || '—'}</div>
+            <div class="card-meta">
+                ${item.is_vip ? '<span class="badge badge-vip">💎 VIP</span>' : ''}
+                ${item.seasons_count > 1 ? `<span class="badge badge-seasons">${item.seasons_count} fasl</span>` : ''}
+                ${showViews && item.views ? `<span class="badge badge-views">👁 ${item.views}</span>` : ''}
+                ${showViews ? `<span class="badge badge-rank">#${i+1}</span>` : ''}
+            </div>
+            ${item.locked ? '<div class="locked-overlay">🔒</div>' : ''}
+        `;
+        if (!item.locked) card.onclick = () => openDetail(item.code);
+        container.appendChild(card);
+    });
+}
+
+// ---- Detail ----
+async function openDetail(code) {
+    document.getElementById('detailOverlay').style.display = 'block';
+    document.getElementById('detailContent').innerHTML = '<div style="height:80px" class="skeleton"></div>';
+    try {
+        const data = await api(`/api/animes/${code}`);
+        let seasonsHtml = '';
+        for (let s = 1; s <= data.seasons_count; s++) {
+            seasonsHtml += `
+                <div class="season-btn" onclick="toggleSeason('${data.code}', ${s})">
+                    <span>📂 ${s}-fasl</span>
+                    <span id="arrow-${s}">›</span>
+                </div>
+                <div id="parts-${s}" style="margin-bottom:8px;display:none;"></div>
+            `;
+        }
+        document.getElementById('detailContent').innerHTML = `
+            <div class="detail-card">
+                <div class="detail-title">${data.name}</div>
+                <div class="detail-code"># ${data.code} ${data.is_vip ? '💎' : ''}</div>
+                ${data.header ? `<div class="detail-header">${data.header}</div>` : ''}
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    ${data.is_vip ? '<span class="badge badge-vip">💎 VIP</span>' : ''}
+                    <span class="badge badge-seasons">${data.seasons_count} fasl</span>
+                </div>
+            </div>
+            <div class="section-label">Fasllar</div>
+            ${seasonsHtml}
+            <div style="height:30px"></div>
+        `;
+    } catch(e) {
+        document.getElementById('detailContent').innerHTML = errorState(e.message);
+    }
+}
+
+async function toggleSeason(code, season) {
+    const div = document.getElementById(`parts-${season}`);
+    const arrow = document.getElementById(`arrow-${season}`);
+    if (div.style.display !== 'none') { div.style.display = 'none'; arrow.textContent = '›'; return; }
+    div.style.display = 'block';
+    arrow.textContent = '↓';
+    div.innerHTML = '<div style="height:40px" class="skeleton"></div>';
+    try {
+        const data = await api(`/api/animes/${code}/seasons/${season}/parts`);
+        if (!data.parts.length) { div.innerHTML = "<div class='empty-state' style='padding:16px'>Qismlar yo'q</div>"; return; }
+        div.innerHTML = data.parts.map(p => `
+            <div class="part-item">
+                <div class="part-num">${p.part_num}</div>
+                <div class="part-caption">${p.caption}</div>
+                <button class="part-send-btn" onclick="requestPart('${code}',${season},${p.part_num})">▶</button>
+            </div>
+        `).join('');
+    } catch(e) {
+        div.innerHTML = e.message.includes('VIP')
+            ? "<div class='empty-state' style='padding:16px'>💎 VIP kerak</div>"
+            : errorState(e.message);
+    }
+}
+
+function requestPart(code, season, part) {
+    try {
+        tg.sendData(JSON.stringify({ action: 'request_part', data: { code, season, part } }));
+        showToast(`${season}-fasl ${part}-qism so'raldi ✓`, 'success');
+    } catch(e) {
+        showToast('Botdan: ' + code + ' kodni yuboring', '');
+    }
+}
+
+function closeDetail() { document.getElementById('detailOverlay').style.display = 'none'; }
+
+// ---- Profile ----
+async function loadProfile() {
+    if (!userId) {
+        document.getElementById('profileCard').innerHTML = `<div class="empty-state" style="padding:10px">Telegram orqali oching</div>`;
+        return;
+    }
+    try {
+        const [profile, vipData] = await Promise.all([
+            api('/api/user/profile'),
+            api('/api/user/vip-info')
+        ]);
+        if (profile.is_vip) document.getElementById('vipChip').classList.add('show');
+        document.getElementById('profileCard').innerHTML = `
+            <div class="profile-name">${profile.first_name || 'Foydalanuvchi'}</div>
+            <div class="profile-id">@${profile.username || '—'} · ID: ${profile.user_id}</div>
+            <div class="stats-row">
+                <div class="stat-box"><div class="stat-num">${profile.views_count}</div><div class="stat-lbl">Ko'rishlar</div></div>
+                <div class="stat-box"><div class="stat-num">${profile.referrals_count}</div><div class="stat-lbl">Referallar</div></div>
+                <div class="stat-box"><div class="stat-num">${(profile.balance||0).toLocaleString()}</div><div class="stat-lbl">Balans</div></div>
+            </div>
+            <div class="vip-status-box">
+                <div>
+                    <div class="vip-status-label">${profile.is_vip ? '💎 VIP faol' : '👤 Oddiy'}</div>
+                    ${profile.vip_until ? `<div class="vip-date">Muddat: ${profile.vip_until.slice(0,10)}</div>` : ''}
+                </div>
+                ${profile.is_vip
+                    ? '<span class="badge badge-vip">ACTIVE</span>'
+                    : '<span class="badge" style="background:rgba(255,255,255,.06);color:var(--hint)">FREE</span>'}
+            </div>
+        `;
+        const p = vipData.prices;
+        document.getElementById('vipCard').innerHTML = `
+            <div class="vip-card-title">💎 VIP NARXLARI</div>
+            <div class="vip-price-row"><div class="vip-price-plan">⏳ 1 oylik</div><div class="vip-price-amount">${p.monthly.toLocaleString()} so'm</div></div>
+            <div class="vip-price-row"><div class="vip-price-plan">📅 3 oylik</div><div class="vip-price-amount">${p.quarterly.toLocaleString()} so'm</div></div>
+            <div class="vip-price-row"><div class="vip-price-plan">🏆 1 yillik</div><div class="vip-price-amount">${p.yearly.toLocaleString()} so'm</div></div>
+            <div style="margin-top:12px;font-size:12px;color:var(--hint);font-family:var(--mono)">👥 Referal bonusi: ${vipData.referral_bonus} so'm</div>
+        `;
+    } catch(e) {
+        document.getElementById('profileCard').innerHTML = `<div class="empty-state">${e.message}</div>`;
+    }
+}
+
+async function usePromo() {
+    const code = document.getElementById('promoInput').value.trim().toUpperCase();
+    if (!code) { showToast('Promo kodni kiriting', 'error'); return; }
+    if (!userId) { showToast('Telegram orqali oching', 'error'); return; }
+    try {
+        const data = await api('/api/user/promo', {
+            method: 'POST',
+            body: JSON.stringify({ user_id: userId, code })
+        });
+        showToast(data.message.replace(/<[^>]+>/g, ''), data.success ? 'success' : 'error');
+        if (data.success) { document.getElementById('promoInput').value = ''; setTimeout(loadProfile, 500); }
+    } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ---- Helpers ----
+function skeletonCards(n) {
+    return Array.from({length: n}, () => `<div class="skeleton" style="height:100px;border-radius:14px;"></div>`).join('');
+}
+function errorState(msg) {
+    return `<div class="empty-state"><div class="empty-icon">⚠️</div>${msg}</div>`;
+}
+let toastTimer;
+function showToast(msg, type='') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show ' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+tg.MainButton.setText('Yopish');
+tg.MainButton.onClick(() => tg.close());
+tg.MainButton.show();
+</script>
+</body>
+</html>
